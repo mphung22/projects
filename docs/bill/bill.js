@@ -122,6 +122,11 @@
     memberNew: W('Tạo thẻ mới cho khách này', 'Create a new member for this customer'),
     memberNewNeedsName: W('Nhập tên khách ở trên trước khi tạo thẻ mới.', 'Enter the customer name above before creating a new member.'),
     memberNone: W('Không tìm thấy. Thử tên hoặc SĐT khác.', 'No match. Try another name or phone.'),
+    memberUse: W('Chọn thẻ này', 'Use this card'),
+    memberFound: W('Khách đã có thẻ. Chọn thẻ ở trên để cộng tiền vào cùng một thẻ.', 'This customer already has a card. Choose it above so the money goes onto the same card.'),
+    memberNewAnyway: W('Vẫn tạo thẻ mới riêng', 'Create a separate new card anyway'),
+    memberNewConfirm: W('Khách đã có thẻ. Tạo thêm một thẻ riêng (số dư không gộp chung)?', 'This customer already has a card. Create a second, separate card (balances are not combined)?'),
+    memberSearchFirst: W('Tìm thẻ của khách trước (theo tên hoặc SĐT). Nếu khách chưa có thẻ, nút tạo thẻ mới sẽ hiện ra.', 'Search for the customer\'s card first (by name or phone). If they have none, the button to create a new card appears.'),
     memberChange: W('Đổi thẻ', 'Change'),
     memberBalance: W('Số dư thẻ', 'Card balance'),
     memberAfter: W('Số dư sau thanh toán', 'Balance after payment'),
@@ -378,7 +383,12 @@
   function customerFields() {
     const field = (key, label, attrs) => h('label', { class: 'field' },
       h('span', { class: 'label' }, txt(label)),
-      h('input', { type: 'text', value: bill[key], oninput: (e) => { bill[key] = e.target.value; save(); }, ...attrs }));
+      h('input', {
+        type: 'text', value: bill[key], oninput: (e) => { bill[key] = e.target.value; save(); },
+        // After the name or phone is filled in, look up the customer's member card again.
+        onchange: () => { if (needsMember() && !bill.member) renderBill(); },
+        ...attrs,
+      }));
     const filled = ['customer', 'phone'].some((k) => (bill[k] || '').trim());
     return h('details', { class: 'cust', open: filled },
       h('summary', {}, txt(S.customer), h('span', { class: 'opt' }, ` (${txt(S.optional)})`)),
@@ -449,7 +459,7 @@
   // Member cards (balances live in the Google Sheet)
   // ---------------------------------------------------------------------------
 
-  const memberUI = { q: '', results: null, busy: false, error: null, history: null, historyFor: null };
+  const memberUI = { q: '', results: null, busy: false, error: null, history: null, historyFor: null, autoFor: null };
 
   function memberErrorText(message) {
     const m = /member:(pin|locked|setup|both|none|unknown|balance)/.exec(message || '');
@@ -542,6 +552,13 @@
       }
       return box;
     }
+    // Look up the customer's existing card from the phone (or name) on the bill, so it is offered first.
+    const auto = bill.phone.replace(/\D/g, '').length >= 3 ? bill.phone.trim() : bill.customer.trim();
+    if (!memberUI.results && !memberUI.busy && !memberUI.error && auto.length >= 2 && memberUI.autoFor !== auto) {
+      memberUI.autoFor = auto;
+      memberUI.q = auto;
+      setTimeout(searchMembers, 0);
+    }
     box.append(h('div', { class: 'member-search' },
       h('input', {
         type: 'search', placeholder: txt(S.memberSearch), value: memberUI.q, autocomplete: 'off', 'aria-label': txt(S.memberSearch),
@@ -553,18 +570,23 @@
     if (memberUI.results) {
       if (!memberUI.results.length) box.append(h('p', { class: 'muted' }, txt(S.memberNone)));
       memberUI.results.forEach((m) => box.append(h('button', { type: 'button', class: 'member-result', onclick: () => chooseMember(m) },
-        h('span', {}, h('strong', {}, m.name), m.phone ? ` · ${m.phone}` : ''), h('span', { class: 'price' }, money(m.balance)))));
+        h('span', {}, h('strong', {}, m.name), m.phone ? ` · ${m.phone}` : '', ' · ', h('span', { class: 'price' }, money(m.balance))),
+        h('span', { class: 'member-use' }, `${txt(S.memberUse)} ›`))));
     }
-    if (buying) {
+    const found = memberUI.results && memberUI.results.length > 0;
+    if (buying && !memberUI.results) box.append(h('p', { class: 'muted' }, txt(S.memberSearchFirst)));
+    if (buying && found) box.append(h('p', { class: 'muted' }, txt(S.memberFound)));
+    if (buying && memberUI.results) {
       box.append(h('button', {
-        type: 'button', class: 'secondary',
+        type: 'button', class: found ? 'link-button' : 'secondary',
         onclick: () => {
+          if (found && !window.confirm(txt(S.memberNewConfirm))) return;
           if (!bill.customer.trim()) { memberUI.error = S.memberNewNeedsName; renderBill(); return; }
           if (!askPin()) return;
           memberUI.error = null;
           chooseMember({ id: `m-${newUid()}`, name: bill.customer.trim(), phone: bill.phone.trim(), balance: 0, isNew: true });
         },
-      }, txt(S.memberNew)));
+      }, txt(found ? S.memberNewAnyway : S.memberNew)));
     }
     return box;
   }

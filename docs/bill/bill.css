@@ -220,6 +220,7 @@ body.printing .r-foot { margin-top: 8px; padding-top: 6px; border-top: 1px solid
 .member-tag { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 13px; }
 .member-result { display: flex; justify-content: space-between; gap: 12px; width: 100%; margin-top: 8px; padding: 10px 14px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
 .member-result:hover { border-color: var(--accent); }
+.member-use { flex: none; font-weight: 600; color: var(--accent); white-space: nowrap; }
 .member-panel > .secondary { margin-top: 10px; }
 .member-actions { display: flex; gap: 16px; }
 .member-history { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px; background: var(--card); font-size: 15px; }
