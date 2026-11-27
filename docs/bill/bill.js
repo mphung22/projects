@@ -191,7 +191,12 @@
   const ADDON_KEYS = new Set(); // head spa add-ons: commission yes, but not counted as a session
   const commOf = (line) => line.comm || COMM_BY_KEY[line.key] || 'none';
   const needsStaff = (line) => line.cat !== 'member';
-  const cardValue = (line) => (line.cat === 'member' ? (MEMBER_CARDS.find((c) => `member:${c.id}` === line.key) || {}).value || 0 : 0);
+  /** What a card line puts on the member's card: the card's value, plus anything the customer paid above its list price. */
+  const cardValue = (line) => {
+    if (line.cat !== 'member') return 0;
+    const card = MEMBER_CARDS.find((c) => `member:${c.id}` === line.key);
+    return card ? card.value + Math.max(0, (Number(line.price) || 0) - (line.lo || 0)) : 0;
+  };
   /** Money added to the member's card by the card lines on this bill. */
   const cardLoad = () => bill.lines.reduce((sum, l) => sum + cardValue(l) * l.qty, 0);
   const needsMember = () => bill.pay === 'member' || cardLoad() > 0;
